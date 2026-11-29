@@ -3,6 +3,7 @@ import { h, raw, money, money0, thisMonth, monthName, addMonths, MONTHS, ym, sum
 import * as C from '../calc.js';
 import { openSheet, closeSheet, toast, options } from '../ui.js';
 import { txnRow, bindTxnRows } from './home.js';
+import { monthStrip, monthLabels } from '../charts.js';
 
 const isCollege = (m) => m < C.BASELINE_START;
 
@@ -45,7 +46,15 @@ function yearGrid(y) {
   const cats = S.all('categories').filter((c) => c.countsAsSpending !== false);
   const data = cats.map((c) => ({ c, by: months.map((m) => sum(S.all('txns').filter((t) => t.catId === c.id && C.isPersonal(t) && ym(t.date) === m), (t) => t.amount)), budget: C.budgetFor(c.id, months[0]) * 12 }))
     .filter((d) => d.budget || d.by.some(Boolean)).sort((a, b) => a.c.name.localeCompare(b.c.name));
-  return h`<div class="card scroll-x"><table class="sticky-col"><thead><tr><th>Category ${y}</th><th>Budget / yr</th>${MONTHS.map((n) => h`<th>${n.slice(0, 3)}</th>`)}<th>Total</th></tr></thead>
+  const yr = C.budgetYear(months[0]), cur = thisMonth(), elapsed = y < +cur.slice(0, 4) ? 12 : y > +cur.slice(0, 4) ? 0 : +cur.slice(5);
+  const phone = h`<div class="card only-phone"><div class="legend-row"><span><i style="background:color-mix(in srgb, var(--accent) 45%, var(--surface-2))"></i>bigger month</span><span><i class="over"></i>over that month's budget</span></div>
+    ${monthLabels(months)}<ul class="list cat-list">${data.map((d) => { const tot = sum(d.by), pace = d.budget * (elapsed / 12), f = d.budget ? tot / d.budget : 0;
+      return h`<li><div class="cat-head"><a href="#txns/all/${d.c.id}">${d.c.name}</a><span class="num ${d.budget && tot > d.budget ? 'bad' : ''}">${money0(tot)} <small>/ ${money0(d.budget)}</small></span></div>
+        ${d.budget ? h`<div class="bar ${f > 1 ? 'bad' : d.budget && tot > pace * 1.1 && elapsed ? 'warn' : ''}" style="margin-top:8px"><i style="width:${Math.min(100, f * 100)}%"></i></div>` : ''}
+        ${monthStrip(d.by, months, { budget: d.budget && tot > pace ? d.budget / 12 : 0, href: (i) => `#txns/${months[i]}/${d.c.id}` })}
+        <div class="cat-sub"><span>${d.budget ? `${money0(Math.max(0, d.budget - tot))} left this year` : 'No budget'}</span><button class="link" style="padding:0;min-height:0;font-size:12px" data-editbudget="${d.c.id}" data-year="${yr}">Edit budget</button></div></li>`; })}</ul>
+    <div class="cat-sub" style="font-size:14px;color:var(--text);font-weight:600;border-top:1px solid var(--line);padding-top:12px"><span>Total ${y}</span><span class="num">${money0(sum(data, (d) => sum(d.by)))} / ${money0(sum(data, (d) => d.budget))}</span></div></div>`;
+  return h`${phone}<div class="card scroll-x only-desk"><table class="sticky-col"><thead><tr><th>Category ${y}</th><th>Budget / yr</th>${MONTHS.map((n) => h`<th>${n.slice(0, 3)}</th>`)}<th>Total</th></tr></thead>
     <tbody>${data.map((d) => h`<tr><td><a href="#txns/all/${d.c.id}">${d.c.name}</a></td><td class="num"><button class="link" data-editbudget="${d.c.id}" data-year="${C.budgetYear(months[0])}" aria-label="Change ${d.c.name} budget">${money0(d.budget)} ✎</button></td>
       ${d.by.map((v, i) => h`<td class="num">${v ? h`<a href="#txns/${months[i]}/${d.c.id}" style="color:inherit">${money0(v)}</a>` : ''}</td>`)}<td class="num ${sum(d.by) > d.budget && d.budget ? 'bad' : ''}">${money0(sum(d.by))}</td></tr>`)}
     <tr><td><b>Total</b></td><td class="num"><b>${money0(sum(data, (d) => d.budget))}</b></td>${months.map((_, i) => h`<td class="num"><b>${money0(sum(data, (d) => d.by[i]))}</b></td>`)}<td class="num"><b>${money0(sum(data, (d) => sum(d.by)))}</b></td></tr></tbody></table>

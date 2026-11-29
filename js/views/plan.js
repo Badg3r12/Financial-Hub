@@ -4,7 +4,7 @@ import { h, raw, money, money0, signed, pct, thisMonth, monthName, addMonths, sh
 import * as C from '../calc.js';
 import * as I from '../insights.js';
 import * as M from '../market.js';
-import { lines, line, bars, rangeTabs, filterRange } from '../charts.js';
+import { lines, line, bars, monthStrip, monthLabels } from '../charts.js';
 import { openSheet, closeSheet, toast, options, formData } from '../ui.js';
 import { saveBackup } from '../backup.js';
 
@@ -132,15 +132,20 @@ function subscriptions() {
 function trendsView() {
   const t = I.trends(12), shortM = (m) => MONTHS[+m.slice(5) - 1].slice(0, 3);
   const hasLY = t.lastYear.some(Boolean);
-  const heat = (v, max) => (v && max ? `background:color-mix(in srgb, var(--accent) ${Math.round(12 + (v / max) * 70)}%, transparent)` : '');
+  const heat = (v, max) => (v && max ? `background:color-mix(in srgb, var(--accent) ${Math.round(10 + (v / max) * 40)}%, var(--surface))` : '');
   return h`<h1>Spending trends</h1>
   <div class="card" style="margin-bottom:14px"><h3>Budget spending by month</h3>
     ${lines([{ name: 'This year', points: t.months.map((m, i) => ({ x: m, y: t.totals[i] })) }, ...(hasLY ? [{ name: 'Year before', points: t.months.map((m, i) => ({ x: m, y: t.lastYear[i] })) }] : [])], { label: (p) => monthName(p.x), height: 160 })}
     ${hasLY ? '' : h`<p class="small muted">Year-over-year comparison appears once there is spending from the same months a year earlier.</p>`}</div>
-  <div class="card scroll-x"><h3>By category (darker = more of that category's highest month)</h3>
+  <div class="card only-phone"><h3>By category</h3><div class="legend-row"><span><i style="background:color-mix(in srgb, var(--accent) 45%, var(--surface-2))"></i>that category's bigger months</span><span><i class="over"></i>over budget</span></div>
+    ${monthLabels(t.months)}
+    <ul class="list cat-list">${t.rows.map((r) => h`<li><div class="cat-head"><a href="#txns/all/${r.c.id}">${r.c.name}</a><span class="num">${money0(r.total)} <small>12 mo</small></span></div>
+      ${monthStrip(r.by, t.months, { max: r.max, budget: r.total > r.budget * 12 ? r.budget : 0, href: (i) => `#txns/${t.months[i]}/${r.c.id}` })}</li>`)}</ul>
+    <p class="small muted">Whole dollars; 1.2k = $1,200. Tap a month to see its transactions. Shared, one-off and reimbursed spending are left out.</p></div>
+  <div class="card scroll-x only-desk"><h3>By category</h3><div class="legend-row"><span><i style="background:color-mix(in srgb, var(--accent) 45%, var(--surface-2))"></i>that category's bigger months</span><span><i class="over"></i>over budget (only for categories over for the year)</span></div>
     <table class="heat sticky-col"><thead><tr><th>Category</th>${t.months.map((m) => h`<th>${shortM(m)}</th>`)}<th>12 mo</th></tr></thead><tbody>
-    ${t.rows.map((r) => h`<tr><td><a href="#txns/all/${r.c.id}">${r.c.name}</a></td>${r.by.map((v, i) => h`<td class="num" style="${heat(v, r.max)}" title="${monthName(t.months[i])}: ${money0(v)}${r.budget ? ` (budget ${money0(r.budget)})` : ''}">${v ? h`<span class="${r.budget && v > r.budget ? 'bad' : ''}">${Math.round(v / 100)}</span>` : ''}</td>`)}<td class="num"><b>${money0(r.total)}</b></td></tr>`)}
-    </tbody></table><p class="small muted">Whole dollars. Red means over that month's budget. Shared, one-off and reimbursed spending are left out.</p></div>`;
+    ${t.rows.map((r) => h`<tr><td><a href="#txns/all/${r.c.id}">${r.c.name}</a></td>${r.by.map((v, i) => h`<td class="num ${r.budget && v > r.budget && r.total > r.budget * 12 ? 'over' : ''}" style="${heat(v, r.max)}" title="${monthName(t.months[i])}: ${money0(v)}${r.budget ? ` (budget ${money0(r.budget)})` : ''}">${v ? Math.round(v / 100) : ''}</td>`)}<td class="num"><b>${money0(r.total)}</b></td></tr>`)}
+    </tbody></table><p class="small muted">Whole dollars. A red line under a month means it went over that month's budget. Shared, one-off and reimbursed spending are left out.</p></div>`;
 }
 
 // ---------------- Cash flow ----------------
