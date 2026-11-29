@@ -87,3 +87,20 @@ export function filterRange(points, range, dateOf = (p) => p.x) {
   const days = (RANGES.find(([k]) => k === range) || RANGES[3])[1], cut = new Date(Date.now() - days * 864e5).toLocaleDateString('en-CA');
   const f = points.filter((p) => dateOf(p) >= cut); return f.length >= 2 ? f : points.slice(-2);
 }
+
+// A row of 12 small month cells, tinted by size (darker = bigger month for this row). Months over that month's
+// budget get a red bar under them instead of red text, so the numbers stay readable.
+//   values: cents per month; months: ['2026-01', …]; opts: { max, budget (monthly cents), href: (i) => '#…', labels }
+const compact = (c) => { const d = Math.round(c / 100); return d >= 10000 ? Math.round(d / 1000) + 'k' : d >= 1000 ? (d / 1000).toFixed(1).replace('.0', '') + 'k' : String(d); };
+export function monthStrip(values, months, { max = Math.max(...values), budget = 0, href, labels } = {}) {
+  const cells = values.map((v, i) => {
+    const t = v && max ? Math.round(12 + (v / max) * 43) : 0, over = budget && v > budget;
+    const priv = document.documentElement.classList.contains('private');
+    const inner = `<span>${v ? (priv ? '•' : compact(v)) : ''}</span>`, title = priv ? months[i] : `${months[i]}: $${(v / 100).toFixed(0)}${budget ? ` (budget $${(budget / 100).toFixed(0)})` : ''}`;
+    const style = t ? ` style="background:color-mix(in srgb, var(--accent) ${t}%, var(--surface-2))"` : '';
+    return v && href ? `<a class="ms-c${over ? ' over' : ''}" href="${esc(href(i))}"${style} title="${esc(title)}">${inner}</a>` : `<span class="ms-c${over ? ' over' : ''}"${style} title="${esc(title)}">${inner}</span>`;
+  }).join('');
+  return raw(`${labels ? monthLabels(months).__raw : ''}<div class="ms">${cells}</div>`);
+}
+// The J F M A … header that lines up above a stack of month strips.
+export const monthLabels = (months) => raw(`<div class="ms ms-l" aria-hidden="true">${months.map((m) => `<span>${'JFMAMJJASOND'[+m.slice(5) - 1]}</span>`).join('')}</div>`);
