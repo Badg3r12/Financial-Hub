@@ -22,7 +22,7 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Fetch
@@ -32,6 +32,7 @@ jobs:
           else WHAT="prices"; fi
           python3 tools/market_data.py $WHAT
       - name: Commit
+        if: ${{ !cancelled() }}   # save whatever was refreshed even if a source failed
         run: |
           git config user.name "market-data-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
