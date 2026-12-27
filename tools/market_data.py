@@ -217,7 +217,9 @@ def nasdaq100():
 def stockanalysis(fund):
     html = get(f'https://stockanalysis.com/etf/{fund.lower()}/holdings/', accept='text/html')
     rows = []
-    for m in re.finditer(r'\{no:\d+,s:"([^"]*)",n:"((?:[^"\\]|\\.)*)",holdingWeight:([0-9.]+)', html):
+    # The page embeds its table as rows of ["$VZ","Verizon Communications Inc.",4.35,...] (Dec 2026 layout).
+    table = html[html.find('holdingsTable:'):]
+    for m in re.finditer(r'\[(?:"([^"]*)"|null|void 0),"((?:[^"\\]|\\.)*)",([0-9]*\.?[0-9]+)(?=[,\]])', table[table.find('rows:['):]):
         rows.append({'ticker': norm(m.group(1).lstrip('$').split('/')[-1]) if m.group(1) else '', 'name': m.group(2).replace('\\"', '"'), 'weight': float(m.group(3)) / 100})
     m = re.search(r'[Aa]s of ([A-Z][a-z]{2} \d{1,2}, \d{4})', html)
     asof = dt.datetime.strptime(m.group(1), '%b %d, %Y').date().isoformat() if m else dt.date.today().isoformat()
