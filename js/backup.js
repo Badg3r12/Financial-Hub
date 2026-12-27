@@ -9,13 +9,11 @@
 //  • iCloud Drive on a computer: Apple has no upload API for websites, so the file is saved to Downloads and
 //    iCloud Drive opens (on a Mac you can also save it straight into the iCloud Drive folder).
 import * as S from './store.js';
-import { h, today, daysBetween } from './util.js';
+import { h, today } from './util.js';
 import { toast, openSheet, closeSheet, busy } from './ui.js';
 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } } };
 export const lastBackup = () => ls.get('lastBackup');
-export const backupDue = () => { const lb = lastBackup(); return S.all('txns').length > 0 && (!lb || daysBetween(lb, today()) > 7) && ls.get('backupSnooze') !== today(); };
-export const snoozeBackup = () => ls.set('backupSnooze', today());
 const done = (where) => { ls.set('lastBackup', today()); ls.set('lastBackupWhere', where); };
 
 const fileName = () => `finance-hub-backup-${today()}.json`;
@@ -102,7 +100,7 @@ export async function backupTo(where) {
   return true;
 }
 
-// The chooser shown by "Back up now" (Home) and "Back up" (Settings).
+// The chooser shown by "Save a copy" (Home, Settings).
 export function saveBackup() {
   const ids = cloudIds(), mobile = isMobile(), last = ls.get('lastBackupWhere');
   const how = (k) => k === 'device' ? (mobile ? 'Opens the share sheet' : 'Saves to your Downloads folder')

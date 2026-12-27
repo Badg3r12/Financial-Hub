@@ -77,7 +77,17 @@ async function start() {
   const sync = await import('./sync.js');
   // A device with no data that has never synced: ask whether to start fresh or sign in (never runs where data exists).
   if (!S.all('accounts').length && !Object.keys(localStorage).some((k) => k.startsWith('synced-'))) await (await import('./views/welcome.js')).welcome(sync);
-  sync.onStatus(() => { if (location.hash.startsWith('#settings')) render(); });
+  // Automatic daily backup in the cloud, checked whenever sync settles, on return to the app, and hourly while it stays open.
+  const { daily } = await import('./cloudbackup.js'), { drawSyncLines } = await import('./views/more.js');
+  const backUp = () => daily().then(drawSyncLines);
+  const look = () => { const s = sync.syncState(); return [s.email, s.status === 'signed-out', s.status === 'error', s.status === 'stuck'].join(); };
+  let shown = look();
+  sync.onStatus(() => { // redraw only when what's on screen really changes, so typing isn't interrupted; otherwise just update the status line
+    const now = look(), { name } = route();
+    if (now !== shown && (name === 'settings' || name === 'home')) render(); else drawSyncLines();
+    shown = now; backUp();
+  });
+  setInterval(backUp, 3600e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) backUp(); });
   sync.start().catch((e) => console.error(e));
   // On a category's page (#txns/<month>/<category>), + starts the expense in that category.
   document.getElementById('fab').onclick = () => { const { name, args } = route(); openQuickAdd(undefined, name === 'txns' && args[1] ? { catId: args[1] } : {}); };

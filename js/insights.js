@@ -300,8 +300,8 @@ export function health() {
   const uncat = S.all('txns').filter((x) => x.status !== 'review' && !x.catId && !x.reimb).length;
   if (uncat) issues.push({ level: 'warn', title: `${uncat} transaction${uncat > 1 ? 's' : ''} without a category`, detail: 'They are left out of the budget', href: '#txns' });
   const inbox = C.inboxCount(); if (inbox) issues.push({ level: 'warn', title: `${inbox} imported row${inbox > 1 ? 's' : ''} to review`, detail: 'Waiting in the Inbox', href: '#inbox' });
-  const lb = (() => { try { return localStorage.getItem('lastBackup'); } catch { return null; } })();
-  if (!lb || daysBetween(lb, t) > 7) issues.push({ level: 'warn', title: lb ? `Last backup ${lb}` : 'No backup saved from this device yet', detail: 'Save one to iCloud Drive or Files', action: 'backup' });
+  const lb = (() => { try { return [localStorage.getItem('lastBackup'), JSON.parse(localStorage.getItem('cloudBackup'))?.date].filter(Boolean).sort().at(-1) || null; } catch { return null; } })(); // a saved file or an automatic cloud backup
+  if (!lb || daysBetween(lb, t) > 7) issues.push({ level: 'warn', title: lb ? `Last backup ${lb}` : 'No backup yet', detail: 'Sign in under Settings to back up automatically, or tap to save a copy now', action: 'backup' });
   const k = C.k401(); if (k.asOf && daysBetween(k.asOf, t) > 120) issues.push({ level: 'warn', title: '401(k) statement is over a quarter old', detail: `Latest ends ${k.asOf}`, href: '#paystubs' });
   if (M.pricesData() && daysBetween(M.pricesData().asOf, t) > 5) issues.push({ level: 'warn', title: 'Market data is not updating', detail: `Last close ${M.pricesData().asOf}; check the Market data action on GitHub`, href: '' });
   return { issues, rules: suggestedRules() };

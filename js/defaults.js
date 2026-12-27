@@ -24,6 +24,14 @@ export const CATEGORIES = [
   ['Gifts', 'Giving'], ['Charity', 'Giving'],
 ];
 
+// Still exactly as install() made it? Untouched starter records can be replaced when someone signs in to an existing account.
+export function isStarter(c, d) {
+  if (c === 'accounts') return !d.institution && !d.closed && ACCOUNT_CHOICES.some((a) => a.name === d.name && a.type === d.type);
+  if (c === 'categories') return !d.archived && ((d.name === 'Taxes' && d.group === 'Taxes') || CATEGORIES.some(([n, g]) => n === d.name && g === d.group));
+  if (c === 'funds') return d.name === 'Emergency Fund' && !d.target && !d.targetDate;
+  return false;
+}
+
 export function install(keys = ACCOUNT_CHOICES.filter((a) => a.on).map((a) => a.key)) {
   const accounts = ACCOUNT_CHOICES.filter((a) => keys.includes(a.key))
     .map(({ name, type, isInvestment = false, isLiability = false }) => ({ id: uid(), name, type, institution: '', isInvestment, isLiability }));
