@@ -62,7 +62,7 @@ It only ever fetches a fixed, broad list of about 290 popular stocks and funds (
 3. **Settings → Actions → General**: allow actions, and under **Workflow permissions** choose **Read and write permissions**. Save.
 4. **Actions** tab → **Market data** → **Run workflow** → Run. It takes 15–25 minutes the first time (about 290 price histories); afterwards `data/` shows a new commit by `market-data-bot`, and the site updates a minute later.
 
-After that it runs by itself. If a run fails (a data site changed), GitHub emails you; the app keeps showing the last good data. Sources: Nasdaq's quote pages for prices (Yahoo as a backup), Vanguard's fund-holdings pages, the Nasdaq-100 list for QQQ (weights estimated from company size) and stockanalysis.com for the top 25 holdings of other ETFs such as SCHD.
+After that it runs by itself. If a run fails (a data site changed), GitHub emails you; the app keeps showing the last good data. Sources: CNBC's public quote pages for prices (Nasdaq as a backup), Vanguard's fund-holdings pages, the Nasdaq-100 list for QQQ (weights estimated from company size) and stockanalysis.com for the top 25 holdings of other ETFs such as SCHD.
 
 The 401(k) has no tickers, so its funds are matched by name in `K401_MAP` at the bottom of `js/calc.js` (Total Stock Market → VTI, Small Cap → VB). The target-date fund holds other funds and is left out of the company breakdown; the screen says so.
 
