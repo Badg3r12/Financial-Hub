@@ -68,7 +68,7 @@ The 401(k) has no tickers, so its funds are matched by name in `K401_MAP` at the
 
 ## Insights and tools
 
-- **Home** warns when a category is near or over budget and reminds you to back up once a week. Its Insights card links to everything below.
+- **Home** warns when a category is near or over budget, and when your data isn't backed up (not signed in, or sync failing). Its Insights card links to everything below.
 - **Monthly review** (`#review`): income, spending, savings rate, investments split into money added vs. market change, net-worth change, and over-budget categories.
 - **Plan** (`#plan`): savings rate, net-worth projection with milestones and an "extra a month" slider, Roth IRA contributions against the yearly limit (`ROTH_LIMITS` in `js/insights.js`; add each new year's limit there), and a Roth 401(k) projection. Set your birth year and expected return under **Assumptions**.
 - **Invest tabs**: Performance (your portfolio vs. the same deposits in VTI, VOO, VT, QQQ or SCHD), Dividends, Allocation (target mix, where to put the next deposit, sectors and US vs. international), and Taxes (lots in the brokerage, short vs. long term, loss-harvest candidates with a wash-sale check).
@@ -80,7 +80,8 @@ The 401(k) has no tickers, so its funds are matched by name in `K401_MAP` at the
 - **Privacy**: the eye button at the top right hides every dollar amount until you tap it again.
 - **Face ID lock** (Settings): asks for Face ID or Touch ID when the app opens and after 5 minutes away. It's a privacy screen for this device and doesn't encrypt anything. If you ever get stuck, clearing this site's data removes the lock, and sync brings your data back.
 - **Look**: accent color under Settings, chart range buttons (1M–All) and tap/hover readouts on charts, pull down to refresh, and swipe a sheet down to close it.
-- **Backups**: **Back up now** (Home) or **Back up…** (Settings) lets you pick iCloud Drive, Google Drive, OneDrive or this device, on any device.
+- **Automatic backups**: once you're signed in, every change saves to the cloud, and the first time the app is open each day it also stores a dated, compressed copy under `users/<your id>/backups` (newest 30 kept, plus the newest 10 made before imports and restores). **Settings → Restore a past version** goes back to any of them on every device, and saves the current version first so it can be undone.
+- **A copy as a file** (optional): **Settings → Save a copy…** lets you pick iCloud Drive, Google Drive, OneDrive or this device, on any device.
   - iPhone/iPad: the share sheet opens; choose **Save to Files** and pick the drive. Google Drive and OneDrive show up there once their apps are installed.
   - Computer: the file is saved to Downloads and the drive's website opens so you can drag it in. On a Mac you can also save straight into the iCloud Drive folder. Apple has no way for websites to upload to iCloud directly.
   - Optional, for one-click uploads from a computer: add free sign-in IDs under **Settings → Backup → Upload straight to Google Drive or OneDrive** (steps below).
@@ -114,7 +115,7 @@ The setting syncs, so you only enter the IDs once. If your browser blocks the si
 3. **Vanguard:** Transaction history → Download → spreadsheet-compatible CSV. Download **one account at a time** and import each with its account selected. The app never reads account numbers, so it can't split a file that covers several accounts.
 4. **Inbox:** confirm the imported rows. Matches with your Quick add entries merge automatically. Choosing a category teaches the app that merchant.
 5. **Other balances:** type ending balances under Net worth → Add snapshot.
-6. **Backup:** Settings → Export backup, then save the file somewhere safe.
+6. **Backup:** nothing to do while you're signed in. Settings shows when the last automatic backup ran.
 
 ## Every quarter: 401(k) statement
 
@@ -135,6 +136,7 @@ Choose paystub PDFs or screenshots under **Import → Paystubs and 401(k) statem
 - `js/import/pdf.js`: readers for credit union share statements, the Discover it card statement and Discover/Capital One savings statements.
 - `vendor/firebase/`: Google's Firebase web library, version 10.12.2, downloaded from gstatic.com on Nov 25, 2026. Its import links were changed to point at the local copies, so the app loads nothing from outside sites.
 - `js/sync.js`: sign-in and syncing with your Firebase project.
+- `js/cloudbackup.js`: the automatic daily backups and restoring them.
 - `js/store.js`: local database (IndexedDB). Every save goes through it.
 - `js/calc.js`: all totals (budget, holdings, net worth, goals, fund overlap and look-through).
 - `js/insights.js`: monthly review, projections, benchmark, recurring charges, alerts, dividends, allocation, taxes, cash flow, data health.
