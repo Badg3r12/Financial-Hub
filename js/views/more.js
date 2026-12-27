@@ -6,6 +6,7 @@ import { openSheet, closeSheet, toast, options, formData, progress, busy } from 
 import { parsePaystub, checkPaystub, PAYSTUB_FIELDS } from '../import/paystub.js';
 import * as sync from '../sync.js';
 import { saveBackup, lastBackup, cloudIds, redirectUri } from '../backup.js';
+import * as Cloud from '../cloudbackup.js';
 import * as Lock from '../lock.js';
 
 function render() {
@@ -186,6 +187,7 @@ async function saveK401(doc) {
 // Read files on-device, save the ones whose numbers check out, open the rest for review.
 // kind: 'paystub', 'k401', or 'auto' (decide per file from what the text reader finds).
 export async function readFiles(files, kind) {
+  Cloud.beforeImport();
   files = [...files]; const n = files.length, noun = kind === 'paystub' ? 'paystub' : kind === 'k401' ? '401(k) statement' : 'file';
   const pr = progress(`Reading ${n} ${noun}${n > 1 ? 's' : ''}`);
   const { ocrLines } = await import('../import/ocr.js');
@@ -226,20 +228,53 @@ function mountPaystubs(root) {
 }
 
 // ---- Settings ----
+const when = (ms) => new Date(ms).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function syncLine() {
+  const s = sync.syncState();
+  return { on: `Everything is saved to your account${s.lastSync ? ` (${s.lastSync.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})` : ''}.`, saving: 'Saving your latest changes…', stuck: 'Can\'t reach the cloud right now. Recent changes are only on this device and will upload when it works again.', offline: 'You\'re offline. Changes are kept here and upload when you\'re back online.', error: 'Sync isn\'t working. Check your connection. If it keeps happening, check that your email is in the Firestore rules.' }[s.status] || 'Syncing…';
+}
+function cloudLine() {
+  const b = Cloud.lastCloudBackup(), err = Cloud.cloudBackupError();
+  return `${b ? `Last automatic backup: ${when(b.at)}.` : err ? '' : 'The first automatic backup runs as soon as sync finishes.'}${err ? ` The latest one didn't work: ${err}` : ''}`.trim();
+}
+// Updates the status text on Settings without redrawing the screen.
+export function drawSyncLines() {
+  const a = document.getElementById('sync-line'), b = document.getElementById('cloud-line');
+  if (a) { a.textContent = syncLine(); a.className = 'small ' + (sync.syncState().status === 'error' ? 'bad' : 'muted'); }
+  if (b) { b.textContent = cloudLine(); b.className = 'small' + (Cloud.cloudBackupError() ? ' bad' : ''); }
+}
+async function versions() {
+  let list; try { list = await busy('Looking up past versions', () => Cloud.listBackups(), ''); } catch (e) { alert(e.message); return; }
+  const why = { import: 'Before an import', restore: 'Before a restore' }, n = (x, w) => `${(x || 0).toLocaleString()} ${w}${x === 1 ? '' : 's'}`;
+  openSheet(h`<div class="row between"><h2>Restore a past version</h2><button class="link" data-close>Close</button></div>
+    ${list.length ? h`<p class="small muted" style="margin-top:0">Pick one to put everything back the way it was then, on all your devices. What you have now is saved first, so you can undo it.</p>
+    <ul class="list">${list.map((b) => h`<li class="tap" data-ver="${b.id}"><div class="grow"><b>${when(b.at)}</b>${why[b.kind] ? h` <span class="pill">${why[b.kind]}</span>` : ''}<div class="small muted">${n(b.counts?.txns, 'transaction')} · ${n(b.counts?.accounts, 'account')}</div></div></li>`)}</ul>`
+      : h`<p class="muted">No past versions yet. The first one is saved automatically once this device has finished syncing.</p>`}`, (root) => {
+    root.querySelectorAll('[data-ver]').forEach((el) => el.onclick = async () => {
+      const b = list.find((x) => x.id === el.dataset.ver);
+      if (!confirm(`Go back to ${when(b.at)}? Anything you added or changed since then will be undone on all your devices. What you have now is saved first, under "Before a restore".`)) return;
+      closeSheet();
+      try { await busy('Restoring', () => Cloud.restore(b), `Back to ${when(b.at)}`); } catch (e) { alert(e.message); }
+    });
+  });
+}
 function settings() {
   const prefs = S.setting('prefs'), cats = S.all('categories').sort((a, b) => a.name.localeCompare(b.name)), accts = S.all('accounts');
   const sy = sync.syncState();
   const syncCard = h`<div class="card stack"><h2>Sync between devices</h2>
     ${!sy.configured ? h`<p class="small muted">Connect your free Firebase project to sync this device with your other devices. Paste the firebaseConfig block from the Firebase console (Project settings → Your apps).</p>
       <textarea id="fb-config" placeholder="const firebaseConfig = { apiKey: ..., projectId: ... }"></textarea><button class="primary" id="fb-save">Connect</button>`
-    : sy.email ? h`<p>Signed in as <b>${sy.email}</b>.</p><p class="small ${sy.status === 'error' ? 'bad' : 'muted'}">${sy.status === 'on' ? `Synced${sy.lastSync ? ' at ' + sy.lastSync.toLocaleTimeString() : ''}. Changes made offline upload when you're back online.` : sy.status === 'error' ? 'Sync error. Check your connection and the Firestore rules.' : 'Syncing…'}</p>
+    : sy.email ? h`<p>Signed in as <b>${sy.email}</b>.</p><p class="small ${sy.status === 'error' ? 'bad' : 'muted'}" id="sync-line">${syncLine()}</p>
       <div class="row wrap"><button id="fb-out">Sign out</button></div>`
     : h`<p class="small muted">Sign in with the email and password for your Finance Hub account. Your data then downloads to this device. Use "Create account" only once, on your first device.</p>
       <form class="form" id="fb-login"><input name="email" type="email" autocomplete="username" placeholder="Email" required><input name="password" type="password" autocomplete="current-password" placeholder="Password" required minlength="6">
       <div class="row wrap"><button class="primary">Sign in</button><button type="button" id="fb-create">Create account</button><button type="button" class="link" id="fb-reset">Forgot password</button></div></form>`}</div>`;
   return h`<h1>Settings</h1><div class="grid cols-2">${syncCard}
-  <div class="card stack"><h2>Backup</h2><p class="small muted">Your data lives on this device${sy.email ? ' and in your Firebase project' : ''}. Back up regularly to iCloud Drive, Google Drive, OneDrive or this device. Last backup from this device: <b>${lastBackup() || 'never'}</b>.</p>
-    <div class="row wrap"><button class="primary" id="exp">Back up…</button><label class="btn" style="color:var(--text)">Restore from backup<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
+  <div class="card stack"><h2>Backup</h2>${sy.email ? h`<p class="small muted">Every change saves to your account by itself, and once a day a dated copy is kept so you can go back. The last 30 daily copies are kept.</p>
+    <p class="small" id="cloud-line">${cloudLine()}</p>
+    <div class="row wrap"><button id="versions">Restore a past version…</button></div>` : h`<p class="notice warn small">${sy.syncedBefore ? 'You\'re signed out, so new changes are only on this device.' : 'Not backed up: your data is only on this device.'} Sign in under Sync between devices and it saves automatically.</p>`}
+    <h3 style="margin-bottom:0">A copy as a file${sy.email ? ' (optional)' : ''}</h3><p class="small muted">Save one to iCloud Drive, Google Drive, OneDrive or this device. Last saved from this device: <b>${lastBackup() || 'never'}</b>.</p>
+    <div class="row wrap"><button id="exp">Save a copy…</button><label class="btn" style="color:var(--text)">Restore from a file<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
     <details><summary>Upload straight to Google Drive or OneDrive (optional)</summary><div class="form" style="margin-top:8px">
       <p class="small muted" style="margin:0">Without these, the backup is saved to Downloads and the drive's website opens so you can drag it in. With them, it uploads directly after you sign in. Both IDs are free and not secret; the README has the steps. Add this as the redirect address: <code style="word-break:break-all">${redirectUri()}</code></p>
       <label>Google OAuth client ID<input id="cb-google" value="${cloudIds().google || ''}" placeholder="…apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label>
@@ -285,14 +320,26 @@ function mountSettings(root) {
   root.querySelector('#fb-create')?.addEventListener('click', () => { if (login.reportValidity()) go(true); });
   // On iPhone the share sheet lets you save straight to iCloud Drive; elsewhere it downloads.
   root.querySelector('#exp').onclick = () => saveBackup();
+  root.querySelector('#versions')?.addEventListener('click', versions);
   for (const k of ['google', 'onedrive']) root.querySelector('#cb-' + k).onchange = async (e) => {
     const v = e.target.value.trim(), ok = !v || (k === 'google' ? /^[\w-]+\.apps\.googleusercontent\.com$/.test(v) : /^[0-9a-f-]{36}$/i.test(v));
     if (!ok) return toast(k === 'google' ? 'That doesn\'t look like a Google client ID (it ends in .apps.googleusercontent.com)' : 'That doesn\'t look like a Microsoft client ID (36 characters with dashes)');
     await S.saveSetting('cloudBackup', { ...cloudIds(), [k]: v || undefined }); toast(v ? 'Saved' : 'Removed');
   };
-  root.querySelector('#imp').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; if (!confirm('Replace all data on this device with this backup?')) return;
-    try { await busy('Restoring backup', async () => S.importAll(JSON.parse(await f.text())), 'Backup restored'); } catch (err) { alert(err.message); } };
-  root.querySelector('#wipe').onclick = async () => { if (confirm('Erase all Finance Hub data on this device? Export a backup first.') && confirm('Really erase everything?')) { await S.clearAll(); location.reload(); } };
+  root.querySelector('#imp').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; e.target.value = '';
+    const signedIn = !!sync.syncState().email;
+    if (signedIn && !['on', 'saving'].includes(sync.syncState().status)) { alert('Wait until sync has finished (see Sync between devices above), then try again.'); return; }
+    try {
+      const json = JSON.parse(await f.text().catch(() => '')); if (json?.app !== 'finance-hub' || !json.data) throw new SyntaxError();
+      if (!confirm(`Replace all your data with the copy from ${json.exportedAt ? when(Date.parse(json.exportedAt)) : 'this file'}${signedIn ? ', on all your devices' : ''}? Anything newer than the file will be removed.`)) return;
+      if (signedIn) { try { await busy('Saving what you have now', () => Cloud.beforeRestore(), 'Saved'); } catch (err) { if (!confirm(`What you have now couldn't be saved first (${err.message}) Restore anyway? You won't be able to undo it.`)) return; } }
+      await busy('Restoring', () => S.importAll(json), 'Restored');
+    } catch (err) { alert(err instanceof SyntaxError ? 'That isn\'t a Finance Hub backup file.' : err.message); } };
+  root.querySelector('#wipe').onclick = async () => { 
+    const s = sync.syncState();
+    const msg = !s.email ? 'Erase all Finance Hub data on this device? You\'re not signed in, so this is the only copy. Save a copy first.'
+      : `Erase all Finance Hub data on this device and sign out? Your data stays in your account and comes back when you sign in.${s.status === 'on' ? '' : ' WARNING: your latest changes haven\'t finished uploading and would be lost.'}`;
+    if (confirm(msg) && confirm('Really erase everything on this device?')) { await sync.forgetDevice(); await S.clearAll(); location.reload(); } };
   const prefs = S.setting('prefs');
   root.querySelector('#pref-acct').onchange = async (e) => { await S.saveSetting('prefs', { ...S.setting('prefs'), defaultAccount: e.target.value }); toast('Default account saved'); };
   root.querySelector('#pref-start').onchange = async (e) => { if (!e.target.value) { e.target.value = C.baselineStart(); return; } await S.saveSetting('baseline', { month: e.target.value }); toast('Start month saved'); };

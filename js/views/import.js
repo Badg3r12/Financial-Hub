@@ -3,6 +3,7 @@ import * as S from '../store.js';
 import { h, raw, money, fid, today, shortDate } from '../util.js';
 import * as C from '../calc.js';
 import { options, toast, busy } from '../ui.js';
+import { beforeImport } from '../cloudbackup.js';
 import { parseBankCSV, parseOFX, classify, emailMatcher } from '../import/bank.js';
 import { parseVanguard, vanguardLots, isSettlement } from '../import/vanguard.js';
 
@@ -18,7 +19,7 @@ function render() {
     <p class="small muted">CSV, OFX or QFX from your bank's website. Rows go to the Inbox for review. Account and card number columns are thrown away when the file is read.</p>
     <label>Account<select id="st-acct">${options(bankAccts.map((a) => [a.id, a.name + (lastImport(a.id) ? ` (last ${shortDate(lastImport(a.id).date)})` : '')]))}</select></label>
     <label>File<input type="file" id="st-file" accept=".csv,.ofx,.qfx,.pdf"></label>
-    <p class="small muted">PDF statements in a credit union share layout (Savings and Checking sections), a Discover it card statement and a Discover/Capital One online savings statement are recognized automatically and go to matching accounts by type. The account picker is used for CSV and OFX.</p>
+    <p class="small muted">PDF statements in a credit union share layout (Savings and Checking sections), a Discover it card statement and a Discover/Capital One online savings statement are recognized automatically and go to matching accounts by type. The account picker is used for CSV and OFX.</p></div>
   <div class="card stack"><h2>Vanguard file</h2>
     <p class="small muted">On vanguard.com: Transaction history → Download → spreadsheet-compatible CSV. <b>Select one account per download</b> so rows can be assigned without reading account numbers. Any file can still update prices.</p>
     <label>Account<select id="vg-acct">${options(inv.map((a) => [a.id, a.name]))}</select></label>
@@ -34,7 +35,7 @@ function showPreview(html, onCommit, label = 'Import') {
   const el = document.getElementById('preview');
   el.innerHTML = h`<div class="card stack">${html}<div class="row"><button class="primary" id="pv-go">${label}</button><button id="pv-cancel">Cancel</button></div></div>`.__raw;
   el.querySelector('#pv-cancel').onclick = () => { el.innerHTML = ''; pending = null; };
-  el.querySelector('#pv-go').onclick = async () => { el.querySelector('#pv-go').disabled = true; try { await busy('Saving', onCommit, 'Saved'); el.innerHTML = ''; } catch (e) { alert(e.message); el.querySelector('#pv-go').disabled = false; } };
+  el.querySelector('#pv-go').onclick = async () => { el.querySelector('#pv-go').disabled = true; beforeImport(); try { await busy('Saving', onCommit, 'Saved'); el.innerHTML = ''; } catch (e) { alert(e.message); el.querySelector('#pv-go').disabled = false; } };
   el.scrollIntoView({ behavior: 'smooth' });
 }
 

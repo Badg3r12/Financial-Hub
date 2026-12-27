@@ -10,7 +10,7 @@ export const HELP = {
     'Coloured notes at the top warn when a category is <b>near or over budget</b>. Tap one to see its transactions.',
     'Tap <b>+</b> (bottom right) on any screen to log an expense: type something like <i>gas 42</i> or <i>dates 36.45 chilis</i>, or use the keypad and pick a category.',
     'If imported rows are waiting, an <b>Inbox</b> banner appears. Confirm them so they count.',
-    'Once a week the app reminds you to <b>back up</b>.']],
+    'If you’re not signed in, a note says your data is <b>not backed up</b>. Signed in, everything saves by itself.']],
   budget: ['Budget · Month', 'Spending against your budget for one month.', [
     'Use the <b>‹ ›</b> arrows or the month menu to move between months.',
     'Each bar is a category: green is fine, yellow is close (85%+), red is over. Tap a category to see its transactions.',
@@ -72,7 +72,8 @@ export const HELP = {
     'Open the <b>Guide</b> for a full walkthrough of the app.']],
   settings: ['Settings', 'Sync, backups, security and your lists.', [
     '<b>Sync</b> connects this device to your Firebase account so every device has the same data.',
-    '<b>Back up…</b> saves a copy to iCloud Drive, Google Drive, OneDrive or this device. Restore from backup brings one back.',
+    '<b>Backups are automatic</b> once you’re signed in: a dated copy is kept every day you use the app (the last 30), plus one before you import files (at most every 10 minutes, while sync is connected). <b>Restore a past version</b> goes back to any of them, and can be undone.',
+    '<b>Save a copy…</b> is optional: a file for iCloud Drive, Google Drive, OneDrive or this device.',
     '<b>Face ID lock</b> asks for Face ID when the app opens. <b>Accent color</b> and <b>Theme</b> change the look.',
     'Categories, Accounts and Merchant rules can all be edited here.']],
   networth: ['Net worth', 'Everything you own minus what you owe.', [
@@ -137,7 +138,7 @@ function render() {
     <li><b>Log spending</b> with the <b>+</b> button on any screen, or import bank statements under <b>Import</b> and confirm them in the <b>Inbox</b>.</li>
     <li><b>Check the Budget tab</b> to see each category against its monthly budget. Add categories and set budgets right there.</li>
     <li><b>Investments update themselves</b>: prices refresh every weekday evening. Import Vanguard files to record trades.</li>
-    <li><b>Once a month</b>: add balance snapshots under Net worth, look at the Monthly review, and back up.</li>
+    <li><b>Once a month</b>: add balance snapshots under Net worth, and look at the Monthly review.</li>
     <li>Tap <b>?</b> at the top of any screen for help with that screen, or <b>the eye</b> to hide all amounts.</li></ol></div>
   ${SECTIONS.map(([sec, keys]) => h`<h3 class="help-sec">${sec}</h3><div class="card" style="padding:4px 16px;margin-bottom:14px">${keys.map((k) => { const [title, summary, tips] = HELP[k];
     return h`<details class="help-item"><summary><span><b>${title}</b><span class="small muted">${summary}</span></span></summary>${tipList(tips)}<a class="small" href="${HREF[k] || '#' + k}">Go to ${title} ›</a></details>`; })}</div>`)}

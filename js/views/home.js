@@ -4,7 +4,8 @@ import * as C from '../calc.js';
 import { line, ring } from '../charts.js';
 import { openQuickAdd } from './quickadd.js';
 import { budgetAlerts } from '../insights.js';
-import { backupDue, saveBackup, snoozeBackup } from '../backup.js';
+import { saveBackup } from '../backup.js';
+import { syncState } from '../sync.js';
 
 export function txnRow(t) {
   const c = C.cat(t.catId);
@@ -20,10 +21,12 @@ function render() {
   const hist = C.netWorthHistory(); const prev = hist.at(-2);
   const left = sm.budget - sm.spent, inbox = C.inboxCount();
   const recent = S.all('txns').filter((t) => t.status !== 'review').sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt - a.updatedAt)).slice(0, 5);
-  const funds = S.all('funds'), alerts = budgetAlerts().slice(0, 3), due = backupDue();
+  const funds = S.all('funds'), alerts = budgetAlerts().slice(0, 3), { status: sync, syncedBefore } = syncState();
   return h`<h1>Home</h1>
   ${alerts.length ? h`<div class="alert-list">${alerts.map((a) => h`<a class="notice ${a.level}" href="#txns/${m}/${a.catId}"><span class="grow">${a.text} <b class="num">${money0(a.amount)}</b>${a.level === 'warn' ? ' left' : ''}</span><span aria-hidden="true">›</span></a>`)}</div>` : ''}
-  ${due ? h`<div class="notice row between wrap" style="margin-bottom:14px"><span>It's been over a week since your last backup.</span><span class="row"><button class="link" id="bk-later">Later</button><button class="primary" id="bk-now">Back up now</button></span></div>` : ''}
+  ${sync === 'signed-out' ? h`<div class="notice warn row between wrap" style="margin-bottom:14px"><span class="grow">${syncedBefore ? h`<b>You're signed out.</b> New changes are only on this device. Sign in to save them.` : h`<b>Not backed up.</b> Your data is only on this device. Sign in to save it automatically.`}</span><span class="row"><button class="link" id="bk-now">Save a copy</button><a class="btn btn-primary" href="#settings">Sign in</a></span></div>`
+    : sync === 'error' ? h`<a class="notice bad row between" href="#settings" style="margin-bottom:14px;text-decoration:none;color:inherit"><span class="grow"><b>Sync isn't working.</b> Recent changes may be only on this device.</span><span aria-hidden="true">›</span></a>`
+    : sync === 'stuck' ? h`<div class="notice warn" style="margin-bottom:14px"><b>Can't reach the cloud right now.</b> Recent changes are only on this device. They'll upload by themselves when the connection works again.</div>` : ''}
   ${inbox ? h`<a class="card tap row between" href="#inbox" style="text-decoration:none;color:inherit;margin-bottom:14px"><span><b>${inbox}</b> item${inbox === 1 ? '' : 's'} to review</span><span class="badge">${inbox}</span></a>` : ''}
   <div class="grid cols-2">
     <a class="card tap plain" href="#budget"><h3>Budget left · ${monthName(m)}</h3>
@@ -43,8 +46,7 @@ function render() {
 }
 function mount(root) {
   bindTxnRows(root);
-  root.querySelector('#bk-now')?.addEventListener('click', async () => { if (await saveBackup()) window.dispatchEvent(new HashChangeEvent('hashchange')); });
-  root.querySelector('#bk-later')?.addEventListener('click', () => { snoozeBackup(); window.dispatchEvent(new HashChangeEvent('hashchange')); });
+  root.querySelector('#bk-now')?.addEventListener('click', () => saveBackup());
 }
 
 export const views = { home: { render, mount } };
